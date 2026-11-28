@@ -2,7 +2,20 @@
 // fall for corn decoys, and check the hay bale he saw the turkey dive into.
 import { CATCH_DIST, LOSE_SIGHT_TIME, SEARCH_TIME, DECOY_HEAR_RANGE } from './config.js';
 import { hasLineOfSight, moveBody, nextStepToward } from './terrain.js';
-import { addText } from './effects.js';
+import { addText, addStraw, addRing, shake } from './effects.js';
+
+const POKE_RADIUS = 3;
+const MAX_POKES = 2;
+
+// Hay bales and tables near a point: the hiding spots a suspicious farmer will poke with his knife.
+function nearbyHidingSpots(level, at) {
+  const spots = [];
+  level.grid.forEach((row, y) => row.forEach((tile, x) => {
+    const d = Math.hypot(x + 0.5 - at.x, y + 0.5 - at.y);
+    if (tile === 'H' && d <= POKE_RADIUS) spots.push({ x: x + 0.5, y: y + 0.5, d });
+  }));
+  return spots.sort((a, b) => a.d - b.d).slice(0, MAX_POKES);
+}
 
 export const CONE_HALF = 0.62;
 
@@ -47,6 +60,8 @@ function startSearch(f, target, time) {
   f.target = { x: target.x, y: target.y };
   f.searchT = time;
   f.step = null;
+  f.pokes = null;
+  f.poking = false;
 }
 
 // Called when a thrown corn cob lands: every farmer in earshot who is not chasing goes to look.
@@ -80,6 +95,8 @@ function senseTurkey(f, stage, run, dt, events) {
       run.spotted++;
       stage.everSpotted = true;
       addText(stage, f.x, f.y - 1.6, 'SPOTTED!', '#ff5a4e', 20);
+      addRing(stage, f.x, f.y - 1.2, '#ff5a4e');
+      shake(stage, 0.15);
       events.push({ type: 'spotted' });
     } else if (f.state === 'patrol' && f.alert > 0.35) {
       startSearch(f, t, SEARCH_TIME);
@@ -122,9 +139,27 @@ function chooseGoal(f, stage, sees, dt, events) {
         f.decoy.eaten = true;
         addText(stage, f.x, f.y - 1.4, 'Just corn...', '#fff3dc', 15);
       }
+      if (f.poking) {
+        // He jabs the hay he is standing at: a turkey hiding inside is found.
+        f.poking = false;
+        f.pokeWait = 0.9;
+        addStraw(stage, f.x, f.y, 12);
+        addText(stage, f.x, f.y - 1.4, 'Poke!', '#ffc93c', 16);
+        events.push({ type: 'poke' });
+        if (t.hidden && Math.hypot(t.x - f.x, t.y - f.y) < 0.6) events.push({ type: 'caught', found: true });
+      }
+      // Searching where the turkey vanished (not a decoy): check the closest hiding spots first.
+      if (!f.pokes) f.pokes = f.decoy ? [] : nearbyHidingSpots(stage.level, f.target);
+      f.pokeWait = (f.pokeWait || 0) - dt;
+      if (f.pokes.length && f.pokeWait <= 0) {
+        f.target = f.pokes.shift();
+        f.poking = true;
+        f.step = null;
+        return { goal: f.target, speed: def.patrolSpeed * 1.2 };
+      }
       f.searchT -= dt;
       f.facing += dt * 2.4;
-      if (f.searchT <= 0) {
+      if (f.searchT <= 0 && !f.pokes.length) {
         f.state = 'patrol';
         f.decoy = null;
         f.alert = 0;

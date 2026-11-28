@@ -1,5 +1,5 @@
 // The top bar during a run: lives, stage, score, corn, dash, farmer alert and time.
-import { WIDTH, HUD_H, DASH_COOLDOWN, PALETTE as C } from './config.js';
+import { WIDTH, HEIGHT, HUD_H, DASH_COOLDOWN, PALETTE as C } from './config.js';
 import { STAGES } from './levels.js';
 import { drawCorn } from './sprites.js';
 import { isMuted } from './audio.js';
@@ -30,6 +30,42 @@ function farmerStatus(stage) {
   if (stage.farmers.some((f) => f.state === 'search')) return { text: 'Searching...', color: C.gold };
   if (stage.turkey.hidden) return { text: 'You are hidden', color: '#9fd36a' };
   return { text: 'Patrolling', color: '#e8c9a0' };
+}
+
+// Context tips: always for hiding, and a short tutorial during the first stage.
+function pickHint(run, stage) {
+  const t = stage.turkey;
+  const near = (kind, r) => stage.level.grid.some((row, y) => row.some((tile, x) =>
+    tile === kind && Math.hypot(x + 0.5 - t.x, y + 0.5 - t.y) < r));
+  if (t.hidden) return 'Hidden! Move or press E to slip out.';
+  const chased = stage.farmers.some((f) => f.state === 'chase');
+  if (chased && near('H', 1.2)) return 'Not while he watches: he saw you dive in. Break his line of sight first!';
+  if (stage.index > 0) return null;
+  if (near('H', 0.8)) return 'Press E to hide in the hay.';
+  if (near('L', 1.6)) return 'Space: jump the low fence. The farmer has to go around!';
+  if (chased) return 'Shift to dash! Lose him behind walls, then hide.';
+  if (stage.time < 8) return 'Sneak to the EXIT. Stay out of the farmer\'s yellow vision cone.';
+  if (run.corn > 0 && stage.time < 25) return 'Click to toss corn: the farmer goes to check the noise.';
+  return null;
+}
+
+export function drawHint(ctx, run, stage) {
+  const hint = pickHint(run, stage);
+  if (!hint) return;
+  ctx.font = 'bold 15px "Trebuchet MS", sans-serif';
+  const w = ctx.measureText(hint).width + 32;
+  const x = (WIDTH - w) / 2;
+  const y = HEIGHT - 44;
+  ctx.fillStyle = 'rgba(43,26,18,0.82)';
+  ctx.strokeStyle = C.gold;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, 30, 15);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = C.cream;
+  ctx.textAlign = 'center';
+  ctx.fillText(hint, WIDTH / 2, y + 20);
 }
 
 export function drawHud(ctx, run, stage) {

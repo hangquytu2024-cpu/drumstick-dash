@@ -161,28 +161,52 @@ function speechBubble(ctx, text, x, y) {
   ctx.fillText(text, x, y + 3);
 }
 
-export function drawTitle(ctx, t, best) {
+// A small framed card of a stage's real terrain, numbered and named.
+function stageCard(ctx, preview, index, x, y, w, h) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate((index - 1) * 0.04);
+  ctx.fillStyle = C.cream;
+  ctx.fillRect(-4, -4, w + 8, h + 26);
+  if (preview) ctx.drawImage(preview, 0, 0, w, h);
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(-4, -4, w + 8, h + 26);
+  ctx.fillStyle = C.red;
+  ctx.beginPath(); ctx.arc(4, 4, 11, 0, Math.PI * 2); ctx.fill();
+  plainText(ctx, String(index + 1), 4, 9, 14, C.cream);
+  plainText(ctx, STAGES[index].name.replace('The ', ''), w / 2, h + 16, 14, C.ink);
+  ctx.restore();
+}
+
+export function drawTitle(ctx, t, best, previews = []) {
   drawFarmBackdrop(ctx, t);
-  outlinedText(ctx, 'A THANKSGIVING TURKEY ESCAPE', WIDTH / 2, 52, 22, C.cream, C.ink, 6);
-  outlinedText(ctx, 'DRUMSTICK', WIDTH / 2, 128, 78, C.gold, C.ink, 12);
-  outlinedText(ctx, 'DASH!', WIDTH / 2, 200, 78, C.red, C.ink, 12);
+  outlinedText(ctx, 'A THANKSGIVING TURKEY ESCAPE', WIDTH / 2, 46, 22, C.cream, C.ink, 6);
+  outlinedText(ctx, 'DRUMSTICK', WIDTH / 2, 120, 78, C.gold, C.ink, 12);
+  outlinedText(ctx, 'DASH!', WIDTH / 2, 190, 78, C.red, C.ink, 12);
 
   // Cast: the farmer with his carving knife, the hot oven, and our turkey legging it.
-  drawOven(ctx, 120, 430, 0.9 + Math.sin(t * 6) * 0.1, 3);
-  drawFlame(ctx, 120, 350 + Math.sin(t * 8) * 4, 60, t);
-  drawFarmer(ctx, 290, 450, { facing: 0, walkT: t * 10, state: 'chase', scale: 3.2 });
-  speechBubble(ctx, 'Here, turkey turkey...', 250, 270);
-  drawKnife(ctx, 520 + Math.sin(t * 3) * 10, 300, -1, 2);
-  drawTurkey(ctx, 820, 448 - Math.abs(Math.sin(t * 9)) * 16, { facing: 0, walkT: t * 14, scale: 3.6, scared: true });
-  drawCorn(ctx, 690, 455, 2);
+  drawOven(ctx, 105, 400, 0.9 + Math.sin(t * 6) * 0.1, 3);
+  drawFlame(ctx, 105, 322 + Math.sin(t * 8) * 4, 60, t);
+  drawFarmer(ctx, 280, 420, { facing: 0, walkT: t * 10, state: 'chase', scale: 3.2 });
+  speechBubble(ctx, 'Here, turkey turkey...', 250, 236);
+  drawKnife(ctx, 500 + Math.sin(t * 3) * 10, 290, -1, 2.2);
+  drawCorn(ctx, 660, 430, 2);
+  drawTurkey(ctx, 830, 420 - Math.abs(Math.sin(t * 9)) * 16, { facing: 0, walkT: t * 14, scale: 3.8, scared: true });
 
-  panel(ctx, 210, 480, 540, 112);
-  plainText(ctx, 'WASD / Arrows run   Shift dash   Space jump fences', WIDTH / 2, 508, 16, C.cream);
-  plainText(ctx, 'E hide in hay   Click toss a corn decoy   P pause   M mute', WIDTH / 2, 532, 16, C.cream);
-  const route = STAGES.map((s) => s.name.replace('The ', '')).join('  >  ') + '  >  FREEDOM';
-  plainText(ctx, route, WIDTH / 2, 560, 15, C.gold);
-  plainText(ctx, best > 0 ? `Best score: ${best}` : 'Escape the farm before you become dinner.', WIDTH / 2, 582, 13, '#e8c9a0', 'center', 'normal');
-  button(ctx, 'PRESS ENTER OR CLICK TO RUN', WIDTH / 2, 615, t);
+  // Bottom: controls on the left, the three stages as postcards on the right.
+  panel(ctx, 16, 462, 928, 130);
+  plainText(ctx, 'HOW TO ESCAPE', 30, 488, 15, C.gold, 'left');
+  const controls = [
+    'WASD / Arrows: run     Shift: dash',
+    'Space: jump low fences     E: hide in hay',
+    'Click: toss a corn decoy     P pause, M mute',
+  ];
+  controls.forEach((line, i) => plainText(ctx, line, 30, 512 + i * 22, 15, C.cream, 'left', 'normal'));
+  plainText(ctx, best > 0 ? `Best score: ${best}` : 'Dodge the oven and the carving knife!', 30, 580, 13, '#e8c9a0', 'left', 'normal');
+  plainText(ctx, 'THE ROUTE', 545, 488, 15, C.gold, 'left');
+  for (let i = 0; i < STAGES.length; i++) stageCard(ctx, previews[i], i, 545 + i * 132, 498, 112, 67);
+  button(ctx, 'PRESS ENTER OR CLICK TO RUN', WIDTH / 2, 618, t);
 }
 
 export function drawStageIntro(ctx, stage, t) {

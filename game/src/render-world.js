@@ -2,6 +2,7 @@
 import { TILE, COLS, ROWS, HUD_H, WIDTH, PALETTE as C } from './config.js';
 import { createRandom } from './random.js';
 import { castRay } from './terrain.js';
+import { applyCamera } from './camera.js';
 import { CONE_HALF } from './farmer.js';
 import { ovenHeat, flameCells } from './hazards.js';
 import { drawTurkey, drawFarmer, drawMark, drawKnife, drawCorn, drawOven, drawFlame, drawFeather } from './sprites.js';
@@ -227,11 +228,79 @@ function drawExitSign(ctx, exit, time) {
   ctx.restore();
 }
 
+function drawParticle(ctx, p) {
+  const px = p.x * TILE;
+  const py = p.y * TILE;
+  const fade = Math.max(0, Math.min(1, p.life / p.max));
+  if (p.kind === 'feather') return drawFeather(ctx, px, py, p.spin, p.color);
+  ctx.globalAlpha = fade;
+  if (p.kind === 'dust' || p.kind === 'smoke') {
+    ctx.globalAlpha = fade * (p.kind === 'smoke' ? 0.35 : 0.55);
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(px, py, p.size * (1.8 - fade), 0, Math.PI * 2); ctx.fill();
+  } else if (p.kind === 'straw') {
+    ctx.strokeStyle = p.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(px - Math.cos(p.spin) * 4, py - Math.sin(p.spin) * 4);
+    ctx.lineTo(px + Math.cos(p.spin) * 4, py + Math.sin(p.spin) * 4);
+    ctx.stroke();
+  } else if (p.kind === 'ember') {
+    ctx.fillStyle = p.color;
+    ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
+  } else if (p.kind === 'ring') {
+    ctx.strokeStyle = p.color;
+    ctx.lineWidth = 4 * fade;
+    ctx.beginPath(); ctx.arc(px, py, 10 + (1 - fade) * 40, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Ambient life per theme: drifting leaves outdoors, dust motes in the barn, steam in the kitchen.
+function drawAmbience(ctx, stage, time) {
+  const theme = stage.def.theme;
+  const rnd = createRandom(stage.index * 31 + 5);
+  const count = theme === 'kitchen' ? 10 : 22;
+  for (let i = 0; i < count; i++) {
+    const sx = rnd() * WIDTH;
+    const sy = rnd() * ROWS * TILE;
+    const speed = 12 + rnd() * 18;
+    if (theme === 'farm') {
+      const x = (sx + time * speed) % WIDTH;
+      const y = (sy + time * speed * 0.6 + Math.sin(time + i) * 10) % (ROWS * TILE);
+      ctx.fillStyle = [C.orange, C.rust, C.gold, C.red][i % 4];
+      ctx.beginPath(); ctx.ellipse(x, y, 5, 2.5, time * 2 + i, 0, Math.PI * 2); ctx.fill();
+    } else if (theme === 'barn') {
+      ctx.fillStyle = 'rgba(255,236,170,0.5)';
+      const x = sx + Math.sin(time * 0.5 + i) * 20;
+      const y = sy + Math.cos(time * 0.4 + i) * 14;
+      ctx.beginPath(); ctx.arc(x, y, 1.5, 0, Math.PI * 2); ctx.fill();
+    } else {
+      const y = sy - ((time * speed) % 60);
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.beginPath(); ctx.arc(sx + Math.sin(time + i) * 6, y, 6 + ((time * speed) % 60) / 8, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+
+// Red pulsing edges while the farmer is on your tail.
+function drawDangerVignette(ctx, stage) {
+  if (!stage.farmers.some((f) => f.state === 'chase')) return;
+  const pulse = 0.25 + 0.15 * Math.sin(stage.time * 9) ** 2;
+  const mapH = ROWS * TILE;
+  const g = ctx.createRadialGradient(WIDTH / 2, HUD_H + mapH / 2, mapH * 0.35, WIDTH / 2, HUD_H + mapH / 2, WIDTH * 0.62);
+  g.addColorStop(0, 'rgba(215,38,61,0)');
+  g.addColorStop(1, `rgba(215,38,61,${pulse})`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, HUD_H, WIDTH, mapH);
+}
+
 export function drawStage(ctx, stage, terrain) {
   const time = stage.time;
   ctx.save();
-  const shake = stage.shake > 0 ? stage.shake * 10 : 0;
-  ctx.translate(Math.sin(time * 70) * shake, HUD_H + Math.cos(time * 63) * shake);
+  const shakeAmt = stage.shake > 0 ? stage.shake * 10 : 0;
+  ctx.translate(Math.sin(time * 70) * shakeAmt, Math.cos(time * 63) * shakeAmt);
+  applyCamera(ctx, stage.camera);
   ctx.drawImage(terrain, 0, 0);
   drawExitSign(ctx, stage.level.exit, time);
 
@@ -273,7 +342,8 @@ export function drawStage(ctx, stage, terrain) {
   actors.forEach((a) => a.draw());
   for (const f of stage.farmers) if (f.markT > 0 && f.mark) drawMark(ctx, f.x * TILE, f.y * TILE - 56, f.mark, time);
 
-  for (const p of stage.particles) drawFeather(ctx, p.x * TILE, p.y * TILE, p.spin, p.color);
+  for (const p of stage.particles) drawParticle(ctx, p);
+  drawAmbience(ctx, stage, time);
   ctx.textAlign = 'center';
   for (const txt of stage.texts) {
     ctx.globalAlpha = Math.min(1, txt.life * 2);
@@ -286,6 +356,7 @@ export function drawStage(ctx, stage, terrain) {
   }
   ctx.globalAlpha = 1;
   ctx.restore();
+  drawDangerVignette(ctx, stage);
   if (stage.flash > 0) {
     ctx.fillStyle = `rgba(215,38,61,${stage.flash})`;
     ctx.fillRect(0, HUD_H, WIDTH, ROWS * TILE);

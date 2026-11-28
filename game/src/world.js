@@ -4,7 +4,10 @@ import { STAGES, parseStage } from './levels.js';
 import { createTurkey, updateTurkey } from './turkey.js';
 import { createFarmer, resetFarmer, updateFarmer, hearDecoy } from './farmer.js';
 import { createKnife, updateKnives, updateOvens } from './hazards.js';
-import { addText, addFeathers, updateEffects } from './effects.js';
+import { addText, addFeathers, addRing, updateEffects, shake, slowMotion } from './effects.js';
+import { createCamera, updateCamera } from './camera.js';
+
+const NEAR_MISS_POINTS = 25;
 
 export function createRun() {
   return { stageIndex: 0, lives: START_LIVES, score: 0, corn: START_CORN, time: 0, spotted: 0, cause: null, stagesCleared: 0 };
@@ -20,7 +23,8 @@ export function loadStage(index) {
     knives: level.knives.map((k) => createKnife(k, def.knifeSpeed)),
     ovens: level.ovens,
     decoys: [], particles: [], texts: [],
-    shake: 0, flash: 0, cleared: false, everSpotted: false, gameOver: false,
+    shake: 0, flash: 0, slowmo: 0, cleared: false, everSpotted: false, gameOver: false,
+    camera: createCamera(),
   };
 }
 
@@ -44,7 +48,7 @@ function hurtTurkey(stage, run, cause, events) {
   if (t.invuln > 0 || stage.gameOver) return;
   run.lives--;
   t.invuln = INVULN_TIME;
-  stage.shake = 0.4;
+  shake(stage, 0.4);
   stage.flash = 0.25;
   addFeathers(stage, t.x, t.y, 14);
   addText(stage, t.x, t.y - 0.8, cause === 'oven' ? 'ROASTED!' : 'SLICED!', '#ff5a4e', 22);
@@ -55,12 +59,21 @@ function hurtTurkey(stage, run, cause, events) {
   }
 }
 
-function catchTurkey(stage, run, events) {
+function rewardNearMiss(stage, run, e) {
+  run.score += NEAR_MISS_POINTS;
+  slowMotion(stage, 0.3);
+  addRing(stage, e.x, e.y, '#ffc93c');
+  addText(stage, e.x, e.y - 1, `CLOSE ONE! +${NEAR_MISS_POINTS}`, '#ffc93c', 18);
+}
+
+function catchTurkey(stage, run, events, found) {
   const t = stage.turkey;
   if (t.invuln > 0 || stage.gameOver) return;
   run.lives--;
-  stage.shake = 0.5;
+  shake(stage, 0.5);
+  slowMotion(stage, 0.4);
   addFeathers(stage, t.x, t.y, 20);
+  addText(stage, t.x, t.y - 1, found ? 'FOUND YOU!' : 'GOTCHA!', '#ff5a4e', 22);
   events.push({ type: 'grabbed' });
   if (run.lives <= 0) {
     run.cause = 'farmer';
@@ -78,8 +91,11 @@ function catchTurkey(stage, run, events) {
   addText(stage, t.x + 1, t.y, 'Wriggled free!', '#fff3dc', 18);
 }
 
-export function updateStage(stage, run, input, dt) {
+export function updateStage(stage, run, input, realDt) {
   const events = [];
+  // Slow motion for near misses and grabs: the world runs at a third of the speed for a moment.
+  const dt = stage.slowmo > 0 ? realDt * 0.35 : realDt;
+  stage.slowmo = Math.max(0, stage.slowmo - realDt);
   stage.time += dt;
   run.time += dt;
   updateTurkey(stage, run, input, dt, events);
@@ -89,9 +105,11 @@ export function updateStage(stage, run, input, dt) {
   updateDecoys(stage, dt, events);
   for (const e of [...events]) {
     if (e.type === 'hit') hurtTurkey(stage, run, e.cause, events);
-    if (e.type === 'caught') catchTurkey(stage, run, events);
+    if (e.type === 'caught') catchTurkey(stage, run, events, e.found);
+    if (e.type === 'nearmiss') rewardNearMiss(stage, run, e);
   }
   updateEffects(stage, dt);
+  updateCamera(stage, realDt);
   return events;
 }
 

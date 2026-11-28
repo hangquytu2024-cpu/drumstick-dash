@@ -1,10 +1,11 @@
 // The player: a turkey that runs, dashes, jumps low fences, hides in hay and throws corn decoys.
 import {
-  TILE, HUD_H, COLS, ROWS, TURKEY_RADIUS, TURKEY_SPEED, MUD_FACTOR,
+  COLS, ROWS, TURKEY_RADIUS, TURKEY_SPEED, MUD_FACTOR,
   DASH_SPEED, DASH_TIME, DASH_COOLDOWN, JUMP_TIME, THROW_RANGE,
 } from './config.js';
 import { tileAt, blocksMove, moveBody } from './terrain.js';
-import { addText, addFeathers } from './effects.js';
+import { addText, addFeathers, addStraw, addDust } from './effects.js';
+import { screenToTile } from './camera.js';
 
 const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 
@@ -26,11 +27,26 @@ function readMoveInput(input) {
   return len > 0 ? { x: ix / len, y: iy / len, len } : { x: 0, y: 0, len: 0 };
 }
 
+function landBesideFence(level, t) {
+  const ahead = [Math.round(Math.cos(t.facing)), Math.round(Math.sin(t.facing))];
+  const options = [ahead, [-ahead[0], -ahead[1]], [0, 1], [0, -1], [1, 0], [-1, 0]];
+  const tx = Math.floor(t.x);
+  const ty = Math.floor(t.y);
+  for (const [dx, dy] of options) {
+    if ((dx || dy) && !blocksMove(tileAt(level, tx + dx + 0.5, ty + dy + 0.5), false)) {
+      t.x = tx + dx + 0.5;
+      t.y = ty + dy + 0.5;
+      return;
+    }
+  }
+}
+
 function toggleHiding(stage, input, events) {
   const t = stage.turkey;
   if (t.hidden) {
     if (input.wasPressed('KeyE') || input.anyPressed(MOVE_KEYS)) {
       t.hidden = false;
+      addStraw(stage, t.x, t.y, 8);
       events.push({ type: 'hide' });
     }
     return t.hidden;
@@ -40,6 +56,8 @@ function toggleHiding(stage, input, events) {
     t.dashT = 0;
     t.x = Math.floor(t.x) + 0.5;
     t.y = Math.floor(t.y) + 0.5;
+    addStraw(stage, t.x, t.y, 14);
+    addText(stage, t.x, t.y - 0.9, 'Hidden!', '#9fd36a', 15);
     events.push({ type: 'hide' });
   }
   return t.hidden;
@@ -48,8 +66,9 @@ function toggleHiding(stage, input, events) {
 function throwCorn(stage, run, input, events) {
   const t = stage.turkey;
   if (!input.mouse.clicked || run.corn <= 0 || t.hidden) return;
-  let tx = input.mouse.x / TILE;
-  let ty = (input.mouse.y - HUD_H) / TILE;
+  const aim = screenToTile(stage.camera, input.mouse.x, input.mouse.y);
+  let tx = aim.x;
+  let ty = aim.y;
   const dx = tx - t.x;
   const dy = ty - t.y;
   const d = Math.hypot(dx, dy);
@@ -73,8 +92,8 @@ export function updateTurkey(stage, run, input, dt, events) {
 
   if (t.air > 0) {
     t.air = Math.max(0, t.air - dt);
-    // Never land on top of a fence: float a moment longer until clear of it.
-    if (t.air === 0 && blocksMove(tileAt(level, t.x, t.y), false)) t.air = 0.05;
+    // Never land on top of a fence: hop down onto the nearest open side, ahead first.
+    if (t.air === 0 && blocksMove(tileAt(level, t.x, t.y), false)) landBesideFence(level, t);
   } else if (input.wasPressed('Space')) {
     t.air = JUMP_TIME;
     events.push({ type: 'jump' });
@@ -104,6 +123,11 @@ export function updateTurkey(stage, run, input, dt, events) {
     t.facing = Math.atan2(vy, vx);
     t.walkT += dt * Math.hypot(vx, vy) * 2.5;
     moveBody(level, t, vx * dt, vy * dt, TURKEY_RADIUS, t.air > 0);
+    t.dustT = (t.dustT || 0) - dt;
+    if (t.air <= 0 && t.dustT <= 0) {
+      addDust(stage, t.x, t.y, t.dashT > 0);
+      t.dustT = t.dashT > 0 ? 0.03 : 0.14;
+    }
   }
 
   throwCorn(stage, run, input, events);

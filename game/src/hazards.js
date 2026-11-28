@@ -1,5 +1,8 @@
 // Kitchen dangers: carving knives sliding on rails and ovens that blast flames on a timer.
 import { tileAt, blocksSight } from './terrain.js';
+import { addEmber, addSmoke } from './effects.js';
+
+const NEAR_MISS_DIST = 0.8;
 
 const FLAME_TIME = 1.0;
 const WARM_TIME = 0.8;
@@ -15,8 +18,15 @@ export function updateKnives(stage, dt, events) {
     const nx = k.x + k.dir * k.speed * dt;
     if (blocksSight(tileAt(stage.level, nx + k.dir * 0.45, k.y))) k.dir *= -1;
     else k.x = nx;
-    if (!t.hidden && t.air <= 0 && Math.hypot(k.x - t.x, k.y - t.y) < 0.55) {
+    const d = Math.hypot(k.x - t.x, k.y - t.y);
+    if (!t.hidden && t.air <= 0 && d < 0.55) {
       events.push({ type: 'hit', cause: 'knife' });
+    }
+    // Jumping right over a knife is rewarded once per jump.
+    k.missCd = Math.max(0, (k.missCd || 0) - dt);
+    if (t.air > 0 && d < NEAR_MISS_DIST && k.missCd === 0) {
+      k.missCd = 1;
+      events.push({ type: 'nearmiss', x: t.x, y: t.y });
     }
   }
 }
@@ -47,10 +57,17 @@ export function updateOvens(stage, events) {
       if (near) events.push({ type: 'flame' });
     }
     oven.wasFiring = heat.firing;
+    const cells = flameCells(stage.level, oven);
+    if (heat.firing) {
+      for (const c of cells) if (Math.random() < 0.2) addEmber(stage, c.x + 0.5, c.y + 0.5);
+      if (Math.random() < 0.12) addSmoke(stage, oven.tx + 0.5, oven.ty);
+    } else if (Math.random() < 0.015) {
+      addSmoke(stage, oven.tx + 0.5, oven.ty);
+    }
     if (!heat.firing || t.hidden) continue;
     const tx = Math.floor(t.x);
     const ty = Math.floor(t.y);
-    if (flameCells(stage.level, oven).some((c) => c.x === tx && c.y === ty)) {
+    if (cells.some((c) => c.x === tx && c.y === ty)) {
       events.push({ type: 'hit', cause: 'oven' });
     }
   }

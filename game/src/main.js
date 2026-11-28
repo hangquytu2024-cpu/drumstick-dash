@@ -4,7 +4,7 @@ import { createInput } from './input.js';
 import { initAudio, sfx, startMusic, stopMusic, setChaseMusic, toggleMute } from './audio.js';
 import { createRun, loadStage, updateStage, stageBonus, STAGES } from './world.js';
 import { buildTerrain, drawStage } from './render-world.js';
-import { drawHud } from './hud.js';
+import { drawHud, drawHint } from './hud.js';
 import { drawTitle, drawStageIntro, drawStageClear, drawPause, drawCaught, drawEscaped } from './screens.js';
 import { setupShot } from './shots.js';
 
@@ -15,7 +15,9 @@ const ctx = canvas.getContext('2d');
 const input = createInput(canvas);
 
 const BEST_KEY = 'drumstick-dash-best';
-const game = { mode: 'title', modeT: 0, run: null, stage: null, terrain: null, bonus: null, best: loadBest(), clock: 0 };
+const game = { mode: 'title', modeT: 0, run: null, stage: null, terrain: null, bonus: null, best: loadBest(), clock: 0, heartT: 0 };
+// The title screen shows the real terrain of each stage as a postcard of the route ahead.
+const stagePreviews = STAGES.map((_, i) => buildTerrain(loadStage(i)));
 
 function loadBest() {
   try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch { return 0; }
@@ -59,7 +61,10 @@ function endRun(kind) {
 const EVENT_SOUNDS = {
   pickup: sfx.pickup, jump: sfx.jump, dash: sfx.dash, throw: sfx.throwCorn, spotted: sfx.spotted,
   suspicious: sfx.suspicious, lost: sfx.lost, hurt: sfx.hit, grabbed: sfx.hit, flame: sfx.flame, hide: sfx.hide,
+  poke: sfx.poke, nearmiss: sfx.nearMiss,
 };
+
+const HEARTBEAT_GAP = 0.55;
 
 const START_KEYS = ['Enter', 'Space', 'NumpadEnter'];
 
@@ -71,7 +76,13 @@ function updatePlay(dt) {
   const { stage, run } = game;
   const events = updateStage(stage, run, input, dt);
   for (const e of events) EVENT_SOUNDS[e.type]?.();
-  setChaseMusic(stage.farmers.some((f) => f.state === 'chase'));
+  const chased = stage.farmers.some((f) => f.state === 'chase');
+  setChaseMusic(chased);
+  game.heartT = chased ? game.heartT - dt : 0;
+  if (chased && game.heartT <= 0) {
+    sfx.heartbeat();
+    game.heartT = HEARTBEAT_GAP;
+  }
   if (stage.gameOver) {
     endRun('caught');
   } else if (stage.cleared) {
@@ -119,11 +130,12 @@ function update(dt) {
 function render() {
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
   const { mode, stage, run } = game;
-  if (mode === 'title') return drawTitle(ctx, game.clock, game.best);
+  if (mode === 'title') return drawTitle(ctx, game.clock, game.best, stagePreviews);
   if (mode === 'caught') return drawCaught(ctx, run, game.best, game.clock);
   if (mode === 'escaped') return drawEscaped(ctx, run, game.best, game.clock);
   drawStage(ctx, stage, game.terrain);
   drawHud(ctx, run, stage);
+  if (mode === 'play') drawHint(ctx, run, stage);
   if (mode === 'intro') drawStageIntro(ctx, stage, game.modeT);
   if (mode === 'clear') drawStageClear(ctx, stage, game.bonus);
   if (mode === 'paused') drawPause(ctx);
@@ -139,7 +151,10 @@ function frame(now) {
 }
 
 // ?shot=<name> freezes a staged moment of real play for the screenshots; otherwise play normally.
-const shotName = new URLSearchParams(location.search).get('shot');
+const params = new URLSearchParams(location.search);
+const shotName = params.get('shot');
+// ?debug exposes the live state on window so a playtest can read where everyone is.
+if (params.has('debug')) window.drumstickDebug = game;
 if (shotName && setupShot(game, shotName)) {
   if (game.stage) game.terrain = buildTerrain(game.stage);
   render();
