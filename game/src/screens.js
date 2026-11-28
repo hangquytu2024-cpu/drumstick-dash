@@ -2,7 +2,7 @@
 import { WIDTH, HEIGHT, HUD_H, PALETTE as C } from './config.js';
 import { STAGES } from './levels.js';
 import { createRandom } from './random.js';
-import { drawTurkey, drawFarmer, drawOven, drawKnife, drawCorn, drawFlame } from './sprites.js';
+import { drawTurkey, drawFarmer, drawOven, drawKnife, drawCorn, drawFlame, drawMedal, drawDog } from './sprites.js';
 
 function outlinedText(ctx, text, x, y, size, fill, stroke = C.ink, width = 8) {
   ctx.font = `900 ${size}px "Trebuchet MS", "Segoe UI", sans-serif`;
@@ -162,7 +162,7 @@ function speechBubble(ctx, text, x, y) {
 }
 
 // A small framed card of a stage's real terrain, numbered and named.
-function stageCard(ctx, preview, index, x, y, w, h) {
+function stageCard(ctx, preview, index, x, y, w, h, medal = 0) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate((index - 1) * 0.04);
@@ -176,10 +176,11 @@ function stageCard(ctx, preview, index, x, y, w, h) {
   ctx.beginPath(); ctx.arc(4, 4, 11, 0, Math.PI * 2); ctx.fill();
   plainText(ctx, String(index + 1), 4, 9, 14, C.cream);
   plainText(ctx, STAGES[index].name.replace('The ', ''), w / 2, h + 16, 14, C.ink);
+  if (medal > 0) drawMedal(ctx, w - 6, 8, medal, 1.2);
   ctx.restore();
 }
 
-export function drawTitle(ctx, t, best, previews = []) {
+export function drawTitle(ctx, t, best, previews = [], bestMedals = []) {
   drawFarmBackdrop(ctx, t);
   outlinedText(ctx, 'A THANKSGIVING TURKEY ESCAPE', WIDTH / 2, 46, 22, C.cream, C.ink, 6);
   outlinedText(ctx, 'DRUMSTICK', WIDTH / 2, 120, 78, C.gold, C.ink, 12);
@@ -191,6 +192,7 @@ export function drawTitle(ctx, t, best, previews = []) {
   drawFarmer(ctx, 280, 420, { facing: 0, walkT: t * 10, state: 'chase', scale: 3.2 });
   speechBubble(ctx, 'Here, turkey turkey...', 250, 236);
   drawKnife(ctx, 500 + Math.sin(t * 3) * 10, 290, -1, 2.2);
+  drawDog(ctx, 450, 428, { facing: 0, walkT: t * 12, barking: true, scale: 2.6 });
   drawCorn(ctx, 660, 430, 2);
   drawTurkey(ctx, 830, 420 - Math.abs(Math.sin(t * 9)) * 16, { facing: 0, walkT: t * 14, scale: 3.8, scared: true });
 
@@ -205,7 +207,7 @@ export function drawTitle(ctx, t, best, previews = []) {
   controls.forEach((line, i) => plainText(ctx, line, 30, 512 + i * 22, 15, C.cream, 'left', 'normal'));
   plainText(ctx, best > 0 ? `Best score: ${best}` : 'Dodge the oven and the carving knife!', 30, 580, 13, '#e8c9a0', 'left', 'normal');
   plainText(ctx, 'THE ROUTE', 545, 488, 15, C.gold, 'left');
-  for (let i = 0; i < STAGES.length; i++) stageCard(ctx, previews[i], i, 545 + i * 132, 498, 112, 67);
+  for (let i = 0; i < STAGES.length; i++) stageCard(ctx, previews[i], i, 545 + i * 132, 498, 112, 67, bestMedals[i]);
   button(ctx, 'PRESS ENTER OR CLICK TO RUN', WIDTH / 2, 618, t);
 }
 
@@ -222,11 +224,16 @@ export function drawStageIntro(ctx, stage, t) {
 export function drawStageClear(ctx, stage, bonus) {
   ctx.fillStyle = 'rgba(43,26,18,0.5)';
   ctx.fillRect(0, HUD_H, WIDTH, HEIGHT - HUD_H);
-  panel(ctx, 250, 230, 460, 180, 0.9);
-  outlinedText(ctx, 'GOT AWAY!', WIDTH / 2, 295, 52, C.gold, C.ink, 8);
-  plainText(ctx, `${stage.def.name} cleared`, WIDTH / 2, 330, 18, C.cream);
-  plainText(ctx, `Speed bonus +${bonus.timeBonus}`, WIDTH / 2, 360, 16, C.cream, 'center', 'normal');
-  plainText(ctx, bonus.sneakBonus ? `Never spotted +${bonus.sneakBonus}` : 'Spotted: no sneak bonus', WIDTH / 2, 386, 16, bonus.sneakBonus ? '#9fd36a' : '#e8c9a0', 'center', 'normal');
+  panel(ctx, 230, 200, 500, 250, 0.9);
+  outlinedText(ctx, 'GOT AWAY!', WIDTH / 2, 262, 52, C.gold, C.ink, 8);
+  plainText(ctx, `${stage.def.name} cleared`, WIDTH / 2, 294, 18, C.cream);
+  drawMedal(ctx, 330, 360, bonus.medal, 3);
+  const medalName = ['', 'BRONZE', 'SILVER', 'GOLD'][bonus.medal];
+  plainText(ctx, `${medalName} MEDAL +${bonus.medalBonus}`, 390, 336, 20, C.gold, 'left');
+  plainText(ctx, `Speed bonus +${bonus.timeBonus}`, 390, 364, 16, C.cream, 'left', 'normal');
+  plainText(ctx, bonus.sneakBonus ? `Never spotted +${bonus.sneakBonus}` : 'Spotted: no sneak bonus', 390, 388, 16, bonus.sneakBonus ? '#9fd36a' : '#e8c9a0', 'left', 'normal');
+  plainText(ctx, stage.hurt ? 'Took a hit' : 'Not a feather lost', 390, 412, 16, stage.hurt ? '#e8c9a0' : '#9fd36a', 'left', 'normal');
+  plainText(ctx, 'Gold: never spotted and never hurt', WIDTH / 2, 438, 12, '#b89470', 'center', 'normal');
 }
 
 export function drawPause(ctx) {
@@ -251,6 +258,9 @@ function rankTitle(run) {
 
 function statsPanel(ctx, run, best, y) {
   panel(ctx, 300, y, 360, 130, 0.85);
+  // The medal earned on each stage this run, empty slots for the ones not reached.
+  panel(ctx, 672, y, 64, 130, 0.85);
+  for (let i = 0; i < STAGES.length; i++) drawMedal(ctx, 704, y + 26 + i * 40, run.medals[i] || 0, 1.5);
   const secs = Math.floor(run.time);
   const rows = [
     ['Score', String(run.score)],

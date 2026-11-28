@@ -170,6 +170,91 @@ export function drawFarmer(ctx, x, y, opts = {}) {
   ctx.restore();
 }
 
+// The guard dog: a scruffy brown-and-white mutt with a red collar; mouth open when barking.
+export function drawDog(ctx, x, y, opts = {}) {
+  const { facing = 0, walkT = 0, barking = false, eating = false, scale = 1 } = opts;
+  const dir = Math.cos(facing) < -0.01 ? -1 : 1;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale * dir, scale);
+  ctx.fillStyle = 'rgba(43,26,18,0.25)';
+  ctx.beginPath(); ctx.ellipse(0, 9, 13, 4, 0, 0, Math.PI * 2); ctx.fill();
+  const step = Math.sin(walkT) * 3;
+  ctx.fillStyle = '#6b3f1f';
+  ctx.fillRect(-9 + step, 2, 3, 7); ctx.fillRect(5 - step, 2, 3, 7);
+  // Wagging tail
+  ctx.strokeStyle = '#8b5a2b';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  const wag = Math.sin(walkT * 3 + (barking ? 0 : 1)) * 0.6;
+  ctx.beginPath(); ctx.moveTo(-10, -2); ctx.lineTo(-16, -8 + wag * 6); ctx.stroke();
+  // Body with a white patch
+  ctx.fillStyle = '#8b5a2b';
+  ctx.beginPath(); ctx.ellipse(0, 0, 12, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f3e3c3';
+  ctx.beginPath(); ctx.ellipse(-2, 2, 5, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+  // Head, snout, ear, collar
+  const headY = eating ? 2 : -6;
+  ctx.fillStyle = '#8b5a2b';
+  ctx.beginPath(); ctx.arc(11, headY, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f3e3c3';
+  ctx.beginPath(); ctx.ellipse(16, headY + 2, 4, 3, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = C.ink;
+  ctx.beginPath(); ctx.arc(19.5, headY + 1, 1.5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(12, headY - 2, 1.3, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#4a2c17';
+  ctx.beginPath(); ctx.ellipse(8, headY - 1, 2.5, 5, 0.3, 0, Math.PI * 2); ctx.fill();
+  if (barking) {
+    ctx.fillStyle = '#c2491d';
+    ctx.beginPath(); ctx.moveTo(14, headY + 4); ctx.lineTo(20, headY + 5); ctx.lineTo(15, headY + 8); ctx.fill();
+  }
+  ctx.fillStyle = C.red;
+  ctx.fillRect(5, headY + 3, 4, 4);
+  ctx.restore();
+}
+
+export function drawKennel(ctx, x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = '#a8703f';
+  ctx.fillRect(-13, -6, 26, 18);
+  ctx.fillStyle = '#9c2f22';
+  ctx.beginPath(); ctx.moveTo(-16, -5); ctx.lineTo(0, -17); ctx.lineTo(16, -5); ctx.fill();
+  ctx.fillStyle = '#2b1a12';
+  ctx.beginPath(); ctx.arc(0, 6, 6, Math.PI, 0); ctx.fillRect(-6, 6, 12, 6); ctx.fill();
+  ctx.restore();
+}
+
+// rank 1 bronze, 2 silver, 3 gold; 0 draws an empty slot.
+export function drawMedal(ctx, x, y, rank, scale = 1) {
+  const colors = [['#5a3a26', '#4a2c17'], ['#d08a4a', '#9a5a26'], ['#dfe3ea', '#9aa0a8'], ['#ffd34d', '#c9971c']];
+  const [face, rim] = colors[rank] || colors[0];
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  if (rank > 0) {
+    ctx.fillStyle = C.red;
+    ctx.beginPath(); ctx.moveTo(-6, -14); ctx.lineTo(-1, -4); ctx.lineTo(-9, -4); ctx.fill();
+    ctx.fillStyle = '#4a6fa5';
+    ctx.beginPath(); ctx.moveTo(6, -14); ctx.lineTo(1, -4); ctx.lineTo(9, -4); ctx.fill();
+  }
+  ctx.fillStyle = rim;
+  ctx.beginPath(); ctx.arc(0, 2, 9, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = face;
+  ctx.beginPath(); ctx.arc(0, 2, 6.5, 0, Math.PI * 2); ctx.fill();
+  if (rank > 0) {
+    ctx.fillStyle = rim;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? 2 : 4.5;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      ctx.lineTo(Math.cos(a) * r, 2 + Math.sin(a) * r);
+    }
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function drawMark(ctx, x, y, mark, t) {
   const bob = Math.sin(t * 10) * 2;
   ctx.save();

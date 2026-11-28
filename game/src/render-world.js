@@ -5,7 +5,9 @@ import { castRay } from './terrain.js';
 import { applyCamera } from './camera.js';
 import { CONE_HALF } from './farmer.js';
 import { ovenHeat, flameCells } from './hazards.js';
-import { drawTurkey, drawFarmer, drawMark, drawKnife, drawCorn, drawOven, drawFlame, drawFeather } from './sprites.js';
+import {
+  drawTurkey, drawFarmer, drawMark, drawKnife, drawCorn, drawOven, drawFlame, drawFeather, drawDog, drawKennel,
+} from './sprites.js';
 
 const THEMES = {
   farm: { floorA: C.grass, floorB: C.grassDark, wall: 'fence', hide: 'hay', low: 'picket', mud: C.mud },
@@ -333,9 +335,21 @@ export function drawStage(ctx, stage, terrain) {
   }
   for (const f of stage.farmers) drawVisionCone(ctx, stage, f);
   for (const k of stage.knives) drawKnife(ctx, k.x * TILE, k.y * TILE, k.dir);
+  for (const d of stage.dogs) {
+    drawKennel(ctx, d.home.x * TILE, d.home.y * TILE);
+    ctx.strokeStyle = '#6c717b';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([3, 2]);
+    ctx.beginPath(); ctx.moveTo(d.home.x * TILE, d.home.y * TILE + 6); ctx.lineTo(d.x * TILE + 4, d.y * TILE - 2); ctx.stroke();
+    ctx.setLineDash([]);
+  }
 
   const t = stage.turkey;
   const actors = [
+    ...stage.dogs.map((d) => ({
+      y: d.y,
+      draw: () => drawDog(ctx, d.x * TILE, d.y * TILE, { facing: d.facing, walkT: d.walkT + (d.barkT > 0 ? stage.time * 20 : 0), barking: d.barkT > 0, eating: d.eatT > 0 }),
+    })),
     ...stage.farmers.map((f) => ({ y: f.y, draw: () => drawFarmer(ctx, f.x * TILE, f.y * TILE, f) })),
     { y: t.y, draw: () => drawPlayer(ctx, stage) },
   ].sort((a, b) => a.y - b.y);

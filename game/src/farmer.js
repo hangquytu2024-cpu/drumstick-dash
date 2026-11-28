@@ -77,6 +77,19 @@ export function hearDecoy(stage, decoy, events) {
   }
 }
 
+// The dog barked: every farmer not already chasing comes to search (and poke the hay) where it was.
+export function hearBark(stage, at, events) {
+  for (const f of stage.farmers) {
+    if (f.state === 'chase') continue;
+    startSearch(f, at, SEARCH_TIME);
+    f.decoy = null;
+    f.alert = Math.max(f.alert, 0.5);
+    setMark(f, '?');
+    addText(stage, f.x, f.y - 1.4, 'What is it, boy?', '#ffc93c', 15);
+    events.push({ type: 'suspicious' });
+  }
+}
+
 function senseTurkey(f, stage, run, dt, events) {
   const t = stage.turkey;
   const def = stage.def;

@@ -1,13 +1,14 @@
 // The three stages, farmyard to kitchen, as tile maps plus their difficulty numbers.
 // Legend: # wall, . floor, S start, E exit gate, H hiding spot (hay bale / tablecloth),
 // L low fence (jump over it, the farmer cannot), M mud or spilled gravy (slow),
-// O oven (shoots flames), K carving knife on a rail, C corn, F farmer, P farmer patrol point.
+// O oven (shoots flames), K carving knife on a rail, C corn, F farmer, P farmer patrol point,
+// D guard dog's kennel.
 
 export const STAGES = [
   {
     name: 'The Farmyard',
     theme: 'farm',
-    tip: 'Hide in hay bales (E). Jump low fences (Space). The farmer cannot.',
+    tip: 'Hide in hay (E), jump low fences (Space). The guard dog smells you: feed it corn!',
     patrolSpeed: 2.1,
     chaseSpeed: 3.5,
     visionRange: 5.5,
@@ -16,7 +17,7 @@ export const STAGES = [
     map: [
       '##############################',
       '#S.....C...#.......P.....C..E#',
-      '#..........#.................#',
+      '#..........#............D....#',
       '#..HH......#....MMMM.....HH..#',
       '#..........L....MMMM.........#',
       '#....C.....#.................#',
@@ -59,7 +60,7 @@ export const STAGES = [
       '#..........##L######....######',
       '#....P.....#.........C.......#',
       '#..MM......L....HH.......K...#',
-      '#.......C..#.................#',
+      '#.......C..#.........D.......#',
       '#....HH....#..P...........C.E#',
       '##############################',
     ],
@@ -101,7 +102,7 @@ const OVEN_DIRS = [[0, 1], [0, -1], [1, 0], [-1, 0]];
 // Turns a stage's map into a grid of terrain plus lists of the things standing on it.
 export function parseStage(def) {
   const grid = [];
-  const level = { grid, start: null, exit: null, farmers: [], patrol: [], corn: [], knives: [], ovens: [] };
+  const level = { grid, start: null, exit: null, farmers: [], patrol: [], corn: [], knives: [], ovens: [], dogs: [] };
   def.map.forEach((row, y) => {
     const line = [];
     [...row].forEach((ch, x) => {
@@ -114,6 +115,7 @@ export function parseStage(def) {
       if (ch === 'P') level.patrol.push(at);
       if (ch === 'C') level.corn.push({ ...at, taken: false });
       if (ch === 'K') level.knives.push({ ...at });
+      if (ch === 'D') level.dogs.push(at);
       if (ch === 'O') level.ovens.push({ tx: x, ty: y });
       line.push(terrain);
     });

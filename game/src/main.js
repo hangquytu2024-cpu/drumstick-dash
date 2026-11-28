@@ -15,7 +15,8 @@ const ctx = canvas.getContext('2d');
 const input = createInput(canvas);
 
 const BEST_KEY = 'drumstick-dash-best';
-const game = { mode: 'title', modeT: 0, run: null, stage: null, terrain: null, bonus: null, best: loadBest(), clock: 0, heartT: 0 };
+const game = { mode: 'title', modeT: 0, run: null, stage: null, terrain: null, bonus: null, best: loadBest(), clock: 0, heartT: 0, bestMedals: [] };
+game.bestMedals = loadMedals();
 // The title screen shows the real terrain of each stage as a postcard of the route ahead.
 const stagePreviews = STAGES.map((_, i) => buildTerrain(loadStage(i)));
 
@@ -61,8 +62,25 @@ function endRun(kind) {
 const EVENT_SOUNDS = {
   pickup: sfx.pickup, jump: sfx.jump, dash: sfx.dash, throw: sfx.throwCorn, spotted: sfx.spotted,
   suspicious: sfx.suspicious, lost: sfx.lost, hurt: sfx.hit, grabbed: sfx.hit, flame: sfx.flame, hide: sfx.hide,
-  poke: sfx.poke, nearmiss: sfx.nearMiss,
+  poke: sfx.poke, nearmiss: sfx.nearMiss, bark: sfx.bark, dogEat: sfx.dogEat,
 };
+
+const MEDALS_KEY = 'drumstick-dash-medals';
+
+function loadMedals() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(MEDALS_KEY) || '[]');
+    return STAGES.map((_, i) => Number(saved[i]) || 0);
+  } catch {
+    return STAGES.map(() => 0);
+  }
+}
+
+function saveMedal(index, medal) {
+  if (medal <= game.bestMedals[index]) return;
+  game.bestMedals[index] = medal;
+  try { localStorage.setItem(MEDALS_KEY, JSON.stringify(game.bestMedals)); } catch { /* storage may be off */ }
+}
 
 const HEARTBEAT_GAP = 0.55;
 
@@ -87,9 +105,12 @@ function updatePlay(dt) {
     endRun('caught');
   } else if (stage.cleared) {
     game.bonus = stageBonus(stage);
-    run.score += game.bonus.timeBonus + game.bonus.sneakBonus;
+    run.score += game.bonus.timeBonus + game.bonus.sneakBonus + game.bonus.medalBonus;
     run.stagesCleared++;
+    run.medals.push(game.bonus.medal);
+    saveMedal(stage.index, game.bonus.medal);
     sfx.stageClear();
+    sfx.medal(game.bonus.medal);
     setMode('clear');
   }
 }
@@ -130,7 +151,7 @@ function update(dt) {
 function render() {
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
   const { mode, stage, run } = game;
-  if (mode === 'title') return drawTitle(ctx, game.clock, game.best, stagePreviews);
+  if (mode === 'title') return drawTitle(ctx, game.clock, game.best, stagePreviews, game.bestMedals);
   if (mode === 'caught') return drawCaught(ctx, run, game.best, game.clock);
   if (mode === 'escaped') return drawEscaped(ctx, run, game.best, game.clock);
   drawStage(ctx, stage, game.terrain);

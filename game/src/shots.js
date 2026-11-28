@@ -18,6 +18,8 @@ function chaseFarmer(f, x, y, turkey) {
 const SCENES = {
   title(game) {
     game.mode = 'title';
+    game.best = 1630;
+    game.bestMedals = [3, 2, 0];
     game.clock = 1.3;
   },
   farm(game) {
@@ -61,7 +63,7 @@ const SCENES = {
   },
   caught(game) {
     const run = createRun();
-    Object.assign(run, { score: 860, time: 171, spotted: 5, lives: 0, stagesCleared: 2, cause: 'oven' });
+    Object.assign(run, { score: 860, time: 171, spotted: 5, lives: 0, stagesCleared: 2, cause: 'oven', medals: [2, 1] });
     game.run = run;
     game.best = 1630;
     game.mode = 'caught';
@@ -69,7 +71,7 @@ const SCENES = {
   },
   escaped(game) {
     const run = createRun();
-    Object.assign(run, { score: 1630, time: 203, spotted: 2, lives: 1, stagesCleared: 3 });
+    Object.assign(run, { score: 1630, time: 203, spotted: 2, lives: 1, stagesCleared: 3, medals: [3, 2, 2] });
     game.run = run;
     game.best = 1630;
     game.mode = 'escaped';
